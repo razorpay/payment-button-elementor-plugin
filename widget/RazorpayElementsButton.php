@@ -109,34 +109,62 @@ class RazorpayElementsButton extends Widget_Base
         $this->end_controls_section();
     }
 
+    /**
+     * The button list is the merchant's Razorpay catalog, so it is only loaded
+     * for site admins inside wp-admin (which is where the Elementor editor gets
+     * its controls from). Controls are also registered while rendering public
+     * pages, and there the list is neither needed nor fetched.
+     */
+    protected function can_list_buttons()
+    {
+        return (is_admin() === true) and (current_user_can('manage_options') === true);
+    }
+
     public function get_buttons()
     {
-        $buttons = array();
+        $buttons = array('select' => 'select');
 
-        $rzp_payment_button_loader = new RZP_Payment_Button_Elementor_Loader();
+        if ($this->can_list_buttons() === false)
+        {
+            return $buttons;
+        }
 
-        $api = $rzp_payment_button_loader->get_razorpay_api_instance();
+        $key = get_option('key_id_field');
 
+        $secret = get_option('key_secret_field');
+
+        if (empty($key) === true or empty($secret) === true)
+        {
+            $buttons['select'] = __('Set Razorpay Key Id and Secret in plugin settings', 'payments-for-elementor');
+
+            return $buttons;
+        }
+
+        // A failure here must never take the page or the editor down with it
         try
         {
+            $api = new Api($key, $secret);
+
             $items = $api->paymentPage->all(['view_type' => 'button', "status" => 'active','count'=> 100]);
         }
         catch (\Exception $e)
         {
-            $message = $e->getMessage();
+            $buttons['select'] = __('Unable to load Razorpay payment buttons', 'payments-for-elementor');
 
-            wp_die('<div class="error notice">
-                <p>RAZORPAY ERROR: Payment button fetch failed with the following message: '.$message.'</p>
-             </div>');
+            return $buttons;
         }
 
-        if ($items) 
+        if ($items and isset($items['items']) === true)
         {
-            $buttons['select'] = 'select';
-
-            foreach ($items['items'] as $item) 
+            foreach ($items['items'] as $item)
             {
-                $buttons[$item['id']] = $item['title'];
+                if (RZP_Payment_Button_Elementor_Loader::is_valid_button_id($item['id']) === false)
+                {
+                    continue;
+                }
+
+                // Elementor prints option labels as raw HTML in the editor
+                $buttons[$item['id']] = esc_html($item['title']);
             }
         }
 

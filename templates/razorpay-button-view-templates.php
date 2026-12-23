@@ -21,13 +21,16 @@ class RZP_View_Button_Elementor_Templates
     **/
     function razorpay_view_button()
     {
-        if(empty(sanitize_text_field($_REQUEST['btn'])) or null === (sanitize_text_field($_REQUEST['btn'])))
+        $btn_id = isset($_REQUEST['btn']) ? sanitize_text_field(wp_unslash($_REQUEST['btn'])) : '';
+
+        // The id is appended to the Razorpay API path, so only a well formed button id is accepted
+        if (RZP_Payment_Button_Elementor_Loader::is_valid_button_id($btn_id) === false)
         {
             wp_die("This page consist some request parameters to view response");
         }
-        $pagenum = sanitize_text_field($_REQUEST['paged']); // nosemgrep
+        $pagenum = isset($_REQUEST['paged']) ? max(1, absint($_REQUEST['paged'])) : 1;
         $previous_page_url = admin_url('admin.php?page=razorpay_button_elementor&paged='.$pagenum);
-        $button_detail = $this->fetch_button_detail(sanitize_text_field($_REQUEST['btn']));
+        $button_detail = $this->fetch_button_detail($btn_id);
         
         echo '<div class="wrap">
             <div class="content-header">
@@ -88,6 +91,7 @@ class RZP_View_Button_Elementor_Templates
                     <input type="hidden" name="btn_id" value="' . esc_attr($button_detail['id']) . '">
                     <input type="hidden" name="paged" value="' . esc_attr($pagenum) . '">
                     <input type="hidden" name="action" value="rzp_btn_elementor_action">
+                    ' . wp_nonce_field('rzp_btn_elementor_action', 'rzp_btn_elementor_nonce', true, false) . '
                 </div>
             </div>
             </div>
@@ -116,7 +120,7 @@ echo $modal;
         {
             $message = $e->getMessage();
 
-            throw new Exception("RAZORPAY ERROR: Fetch payment button detail failed with the following message: '$message'");
+            wp_die(esc_html("RAZORPAY ERROR: Fetch payment button detail failed with the following message: '$message'"));
         }
 
         $modal_title = 'Deactivate Payment Button?';
@@ -140,7 +144,7 @@ echo $modal;
             $total_revenue = $payment_item['total_amount_paid'] + $total_revenue;
             $content = '<div class="button-items-detail">
                             <div class="row">
-                                <div class="col-sm-3">'.ucfirst($payment_item['item']['name']).'</div>
+                                <div class="col-sm-3">'.esc_html(ucfirst($payment_item['item']['name'])).'</div>
                                 <div class="col-sm-3">Revenue</div>
                                 <div class="col-sm-3">Price</div>
                                 <div class="col-sm-3">Unit Sold</div>
@@ -149,7 +153,7 @@ echo $modal;
                                 <div class="col-sm-3"></div>
                                 <div class="col-sm-3"><span class="rzp-currency">₹ </span>'.(int) round($payment_item['total_amount_paid'] / 100).'</div>
                                 <div class="col-sm-3"><span class="rzp-currency">₹ </span>'.(int) round($payment_item['item']['amount'] / 100).'</div>
-                                <div class="col-sm-3">'.$payment_item['quantity_sold'].'</div>
+                                <div class="col-sm-3">'.(int) $payment_item['quantity_sold'].'</div>
                             </div>
                         </div>';
             $html_content_item = $html_content_item.$content;

@@ -69,9 +69,9 @@ class RZP_Payment_Buttons_Elementor extends WP_List_Table
             case 'total_sales':
             case 'created_at':
             case 'status':
-                return $item[$column_name];
+                return esc_html($item[$column_name]);
             default:
-                return print_r($item, true) ; //Show the whole array for troubleshooting purposes
+                return esc_html(print_r($item, true)); //Show the whole array for troubleshooting purposes
         }
     }		
         
@@ -131,12 +131,20 @@ class RZP_Payment_Buttons_Elementor extends WP_List_Table
 
     function column_title($item) 
     {
-        $paged = isset($_REQUEST['paged']) ? $_REQUEST['paged']:1;
-        $actions = array(
-            'view'      => sprintf('<a href="?page=%s&btn=%s&paged=%s">View</a>','rzp_button_view_elementor', $item['id'], $paged ),
+        $view_url = add_query_arg(
+            array(
+                'page'  => 'rzp_button_view_elementor',
+                'btn'   => rawurlencode($item['id']),
+                'paged' => $this->get_pagenum(),
+            ),
+            admin_url('admin.php')
         );
 
-        return sprintf('%1$s %2$s', $item['title'], $this->row_actions($actions, $always_visible = true));
+        $actions = array(
+            'view'      => sprintf('<a href="%s">View</a>', esc_url($view_url)),
+        );
+
+        return sprintf('%1$s %2$s', esc_html($item['title']), $this->row_actions($actions, $always_visible = true));
     }
 
     /**
@@ -207,7 +215,7 @@ class RZP_Payment_Buttons_Elementor extends WP_List_Table
             $message = $e->getMessage();
 
             wp_die('<div class="error notice">
-                    <p>RAZORPAY ERROR: Payment button fetch failed with the following message: '.$message.'</p>
+                    <p>RAZORPAY ERROR: Payment button fetch failed with the following message: '.esc_html($message).'</p>
                  </div>'); 
         }
         if ($buttons) 

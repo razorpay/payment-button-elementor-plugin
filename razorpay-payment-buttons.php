@@ -107,6 +107,15 @@ if (!class_exists('RZP_Payment_Button_Elementor_Loader'))
         } 
 
         /**
+         * Checks that a payment button id has the expected Razorpay format (pl_XXXX).
+         * The id is appended to the Razorpay API path, so anything else is rejected.
+        **/
+        public static function is_valid_button_id($btn_id)
+        {
+            return (is_string($btn_id) === true) and (preg_match('/\Apl_[A-Za-z0-9]+\z/', $btn_id) === 1);
+        }
+
+        /**
          * Creating the settings link from the plug ins page
         **/
         function razorpay_plugin_links($links)
